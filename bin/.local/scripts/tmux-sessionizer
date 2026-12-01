@@ -1,24 +1,56 @@
 #!/usr/bin/env bash
 
+list_folders() {
+    local baseFolders=(
+        "$HOME/school"
+        "$HOME/work"
+        "$HOME/.dotfiles"
+        "$HOME/.config/nvim"
+        "$HOME/projects"
+        "$HOME/projects/dump"
+        "$HOME/vaults"
+    )
+    fd . "${baseFolders[@]}" --min-depth=0 --max-depth=1 --type=d --hidden -L
+}
+
+list_sessions() {
+    local current
+    current=$(tmux display-message -p '#S' 2>/dev/null)
+    tmux list-sessions -F '#S' 2>/dev/null | grep -vxF "$current"
+}
+
+# Subcommands used by fzf's reload
+case $1 in
+--folders)
+    list_folders
+    exit 0
+    ;;
+--sessions)
+    list_sessions
+    exit 0
+    ;;
+esac
+
 if [[ $# -eq 1 ]]; then
     selected=$1
 else
-    baseFolders=(
-        "$HOME/school" 
-        "$HOME/work" 
-        "$HOME/work/filyn" 
-        "$HOME/.dotfiles" 
-        "$HOME/.config/nvim" 
-        "$HOME/projects" 
-        "$HOME/projects/dump" 
-        "$HOME/vaults" 
-        "/mnt/c/Users/josep/Desktop/Toppings"
-    )
-    folders=$(fd . ${baseFolders[@]} --min-depth=0 --max-depth=1 --type=d --hidden -L)
-    selected=$(echo "$folders" | fzf)
+    self=$(realpath "$0")
+    selected=$(list_folders | fzf \
+        --prompt='folders> ' \
+        --bind "tab:transform:
+            if [[ \$FZF_PROMPT == 'folders> ' ]]; then
+                echo 'change-prompt(sessions> )+reload($self --sessions)'
+            else
+                echo 'change-prompt(folders> )+reload($self --folders)'
+            fi")
 fi
 
 if [[ -z $selected ]]; then
+    exit 0
+fi
+
+if [[ $selected != /* ]]; then
+    tmux switch-client -t "=$selected"
     exit 0
 fi
 
@@ -27,12 +59,12 @@ selected_name=$(basename "$selected" | tr . _)
 tmux_running=$(pgrep tmux)
 
 if [[ -z $TMUX ]] && [[ -z $tmux_running ]]; then
-    tmux new-session -s $selected_name -c $selected
+    tmux new-session -s "$selected_name" -c "$selected"
     exit 0
 fi
 
-if ! tmux has-session -t=$selected_name 2> /dev/null; then
-    tmux new-session -ds $selected_name -c $selected
+if ! tmux has-session -t="$selected_name" 2>/dev/null; then
+    tmux new-session -ds "$selected_name" -c "$selected"
 fi
 
-tmux switch-client -t $selected_name
+tmux switch-client -t "$selected_name"
