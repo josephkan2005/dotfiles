@@ -5,18 +5,25 @@ list_folders() {
         "$HOME/school"
         "$HOME/work"
         "$HOME/.dotfiles"
-        "$HOME/.config/nvim"
         "$HOME/projects"
         "$HOME/projects/dump"
         "$HOME/vaults"
     )
-    fd . "${baseFolders[@]}" --min-depth=0 --max-depth=1 --type=d --hidden -L
+    (
+        printf "%s\n" "${baseFolders[@]}" "$HOME"
+        fd . "${baseFolders[@]}" --min-depth=0 --max-depth=1 --type=d --hidden -L
+    )
 }
 
 list_sessions() {
     local current
     current=$(tmux display-message -p '#S' 2>/dev/null)
     tmux list-sessions -F '#S' 2>/dev/null | grep -vxF "$current"
+}
+
+get_name() {
+    input=${1%/}
+    (basename "$input" | tr . _)
 }
 
 # Subcommands used by fzf's reload
@@ -29,20 +36,26 @@ case $1 in
     list_sessions
     exit 0
     ;;
+--name)
+    get_name "$2"
+    exit 0
+    ;;
 esac
 
 if [[ $# -eq 1 ]]; then
     selected=$1
 else
     self=$(realpath "$0")
-    selected=$(list_folders | fzf \
-        --prompt='folders> ' \
-        --bind "tab:transform:
+    selected=$(
+        list_folders | fzf \
+            --prompt='folders> ' \
+            --bind "tab:transform:
             if [[ \$FZF_PROMPT == 'folders> ' ]]; then
                 echo 'change-prompt(sessions> )+reload($self --sessions)'
             else
                 echo 'change-prompt(folders> )+reload($self --folders)'
-            fi")
+            fi"
+    )
 fi
 
 if [[ -z $selected ]]; then
@@ -54,8 +67,7 @@ if [[ $selected != /* ]]; then
     exit 0
 fi
 
-selected=${selected%/}
-selected_name=$(basename "$selected" | tr . _)
+selected_name=$(get_name "$selected")
 tmux_running=$(pgrep tmux)
 
 if [[ -z $TMUX ]] && [[ -z $tmux_running ]]; then
