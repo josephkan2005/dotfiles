@@ -22,8 +22,7 @@ list_sessions() {
 }
 
 get_name() {
-    input=${1%/}
-    (basename "$input" | tr . _)
+    (basename "$1" | tr . _)
 }
 
 # Subcommands used by fzf's reload
@@ -67,6 +66,7 @@ if [[ $selected != /* ]]; then
     exit 0
 fi
 
+selected=${selected%/}
 selected_name=$(get_name "$selected")
 tmux_running=$(pgrep tmux)
 
