@@ -82,6 +82,7 @@ opencode-sandbox() {
       --setenv PATH "$PATH"
       --setenv TERM "${TERM:-xterm-256color}"
       --setenv LANG "${LANG:-C.UTF-8}"
+      --setenv OPENCODE_DISABLE_FREE_MODELS "true"
     )
 
     local passthrough_vars=(
