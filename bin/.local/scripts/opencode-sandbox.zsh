@@ -5,9 +5,10 @@ opencode-sandbox() {
     oc_bin="$(command -v opencode)" || { echo "opencode not found"; return 1; }
     oc_bin="$(readlink -f "$oc_bin")"
 
-    if [[ "$project_dir" == "$HOME" || "$project_dir" == "/" ]]; then
-      echo "Refusing to sandbox $project_dir; cd into a project first"; return 1
-    fi
+    local nvm_dir="${NVM_DIR:-$HOME/.nvm}"
+    local node_bin
+    node_bin="$(ls -d "$nvm_dir"/versions/node/v*/bin 2>/dev/null | sort -V | tail -1)"
+    [[ -d "$node_bin" ]] || { echo "no node under $nvm_dir"; return 1; }
 
     # Writable state (must exist before bwrap)
     local rw_dirs=(
@@ -65,6 +66,7 @@ opencode-sandbox() {
       --ro-bind-try /lib /lib
       --ro-bind-try /lib64 /lib64
       --ro-bind /etc /etc
+      --ro-bind-try /mnt/wsl/resolv.conf /mnt/wsl/resolv.conf
       --ro-bind-try /run/systemd/resolve /run/systemd/resolve
       --tmpfs "$HOME"                 # first, so the binds below land on top
     )
@@ -79,7 +81,7 @@ opencode-sandbox() {
       --bind "$project_dir" "$project_dir"
       --chdir "$project_dir"
       --setenv HOME "$HOME"
-      --setenv PATH "$PATH"
+      --setenv PATH "$node_bin:$PATH"
       --setenv TERM "${TERM:-xterm-256color}"
       --setenv LANG "${LANG:-C.UTF-8}"
       --setenv OPENCODE_DISABLE_FREE_MODELS "true"
