@@ -47,6 +47,7 @@ else
     self=$(realpath "$0")
     selected=$(
         list_folders | fzf \
+            --cycle \
             --prompt='folders> ' \
             --bind "tab:transform:
             if [[ \$FZF_PROMPT == 'folders> ' ]]; then
